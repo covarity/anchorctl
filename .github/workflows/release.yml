@@ -7,10 +7,15 @@ on:
 
 jobs:
   goreleaser:
-    runs-on: ubuntu-latest
+    runs-on:
+      group: cuttlefish-release
+      labels: [self-hosted, cuttlefish, linux, X64, isolated, release-publishing]
     steps:
       - name: Checkout
-        uses: actions/checkout@v1
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - name: Set up Go
         uses: actions/setup-go@v1
         with:
@@ -23,13 +28,27 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   build:
-    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    runs-on:
+      group: cuttlefish-release
+      labels: [self-hosted, cuttlefish, linux, X64, isolated, release-publishing]
     steps:
       - name: Checkout
-        uses: actions/checkout@v1
-      - name: Push
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build image
         run: |
           docker build . -t covarity/anchorctl:latest
           docker images
-          docker login --username covarity -p "${{secrets.DOCKERHUB_TOKEN}}"
+      - name: Push
+        env:
+          REGISTRY_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          DOCKER_CONFIG="$(mktemp -d "$RUNNER_TEMP/anchorctl-docker.XXXXXXXX")"
+          export DOCKER_CONFIG
+          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+          printf '%s\n' "$REGISTRY_TOKEN" | docker login --username covarity --password-stdin
           docker push covarity/anchorctl:latest

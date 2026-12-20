@@ -1,14 +1,26 @@
 name: Lint, Test, Build
 on: [pull_request]
+permissions:
+  contents: read
+
 jobs:
 
   lint:
     name: golangci-lint
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       !github.event.pull_request.head.repo.fork &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+    runs-on:
+      group: cuttlefish-ci
+      labels: [self-hosted, cuttlefish, linux, X64, isolated]
     steps:
 
       - name: checkout
-        uses: actions/checkout@v1
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
 
       - name: golangci-lint
         uses: reviewdog/action-golangci-lint@v1
@@ -22,7 +34,14 @@ jobs:
 
   test:
     name: test
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       !github.event.pull_request.head.repo.fork &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+    runs-on:
+      group: cuttlefish-ci
+      labels: [self-hosted, cuttlefish, linux, X64, isolated]
     steps:
 
       - name: go-setup
@@ -31,20 +50,29 @@ jobs:
           go-version: 1.13
 
       - name: checkout
-        uses: actions/checkout@v1
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
 
       - name: unit-tests
         run: make test-coverage
 
       - name: codecov-report
-        uses: codecov/codecov-action@v1.0.0
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac
         with:
           token: ${{secrets.CODECOV_TOKEN}}
-          file: ./coverage.txt
+          files: ./coverage.txt
 
   build:
     name: build
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       !github.event.pull_request.head.repo.fork &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+    runs-on:
+      group: cuttlefish-ci
+      labels: [self-hosted, cuttlefish, linux, X64, isolated]
     needs: [lint, test]
     steps:
       - name: go-setup
@@ -53,15 +81,26 @@ jobs:
           go-version: 1.13
 
       - name: checkout
-        uses: actions/checkout@v1
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
 
       - name: build
         run: make build
 
   docker:
-    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       !github.event.pull_request.head.repo.fork &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+    runs-on:
+      group: cuttlefish-ci
+      labels: [self-hosted, cuttlefish, linux, X64, isolated]
     steps:
       - name: checkout
-        uses: actions/checkout@v1
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
       - name: docker-build
         run: docker build . -t covarity/anchorctl:latest
